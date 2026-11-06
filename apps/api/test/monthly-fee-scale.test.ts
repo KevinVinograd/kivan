@@ -52,6 +52,9 @@ const BUDGET_PER_CLIENT = 5;
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer('postgres:16-alpine')
+    // Base descartable: sin fsync y en memoria (tests más rápidos).
+    .withCommand(['postgres', '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off'])
+    .withTmpFs({ '/var/lib/postgresql/data': 'rw' })
     .withDatabase('hold')
     .withUsername('owner')
     .withPassword('owner')

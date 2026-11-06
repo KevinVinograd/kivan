@@ -19,8 +19,14 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'tablet', use: { ...devices['iPad (gen 7)'] } },
-    { name: 'mobile', use: { ...devices['iPhone 13'] } },
+    // Tablet y teléfono corren en WebKit y triplicaban el e2e local; CI ya usa solo chromium.
+    // Para probarlos: E2E_ALL_DEVICES=1.
+    ...(process.env.E2E_ALL_DEVICES
+      ? [
+          { name: 'tablet', use: { ...devices['iPad (gen 7)'] } },
+          { name: 'mobile', use: { ...devices['iPhone 13'] } },
+        ]
+      : []),
   ],
   webServer: {
     command: `pnpm exec vite --port ${PORT} --strictPort`,

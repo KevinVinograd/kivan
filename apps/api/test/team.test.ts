@@ -20,6 +20,9 @@ const SEEDED_MEMBER = '0d000000-0000-4000-8000-000000000055';
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer('postgres:16-alpine')
+    // Base descartable: sin fsync y en memoria (tests más rápidos).
+    .withCommand(['postgres', '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off'])
+    .withTmpFs({ '/var/lib/postgresql/data': 'rw' })
     .withDatabase('hold')
     .withUsername('owner')
     .withPassword('owner')
