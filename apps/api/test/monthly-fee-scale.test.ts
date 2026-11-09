@@ -17,13 +17,12 @@
  * Counted with `pg_stat_statements` rather than by scraping the container log: it is the
  * server's own tally of executions, so it cannot race with a log stream.
  */
-import { execSync } from 'node:child_process';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { startTestDb, type TestDb } from './helpers/test-db.js';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 
-let container: StartedPostgreSqlContainer;
+let container: TestDb;
 let app: FastifyInstance;
 let admin: Client;
 
@@ -51,22 +50,8 @@ const ROSTER = 24;
 const BUDGET_PER_CLIENT = 5;
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer('postgres:16-alpine')
-    // Base descartable: sin fsync y en memoria (tests más rápidos).
-    .withCommand(['postgres', '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off'])
-    .withTmpFs({ '/var/lib/postgresql/data': 'rw' })
-    .withDatabase('hold')
-    .withUsername('owner')
-    .withPassword('owner')
-    // The extension has to be preloaded at server start; CREATE EXTENSION alone is not enough.
-    .withCommand(['postgres', '-c', 'shared_preload_libraries=pg_stat_statements'])
-    .start();
+  container = await startTestDb();
   const ownerUrl = container.getConnectionUri();
-
-  execSync('pnpm --filter @hold/db exec prisma migrate deploy', {
-    env: { ...process.env, DATABASE_URL: ownerUrl },
-    stdio: 'pipe',
-  });
 
   process.env.JWT_SECRET ??= 'x'.repeat(32);
   process.env.RATE_LIMIT_MAX = '10000';

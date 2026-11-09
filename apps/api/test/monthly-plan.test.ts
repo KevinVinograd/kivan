@@ -2,13 +2,12 @@
  * Monthly-plan sub-resources (productions / expenses / alerts) integration:
  * create → list, the optimistic-version guard (stale PUT → 409), and soft-delete.
  */
-import { execSync } from 'node:child_process';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { startTestDb, type TestDb } from './helpers/test-db.js';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 
-let container: StartedPostgreSqlContainer;
+let container: TestDb;
 let app: FastifyInstance;
 let token = '';
 
@@ -21,15 +20,8 @@ const MEMBER_B = '0e000000-0000-4000-8000-0000000000b1';
 const STRANGER = '0e000000-0000-4000-8000-0000000000ff';
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer('postgres:16-alpine')
-    // Base descartable: sin fsync y en memoria (tests más rápidos).
-    .withCommand(['postgres', '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off'])
-    .withTmpFs({ '/var/lib/postgresql/data': 'rw' })
-    .withDatabase('hold').withUsername('owner').withPassword('owner').start();
+  container = await startTestDb();
   const ownerUrl = container.getConnectionUri();
-  execSync('pnpm --filter @hold/db exec prisma migrate deploy', {
-    env: { ...process.env, DATABASE_URL: ownerUrl }, stdio: 'pipe',
-  });
   process.env.JWT_SECRET ??= 'x'.repeat(32);
   const { hashPassword } = await import('../src/lib/password.js');
   const passwordHash = await hashPassword(PASSWORD);
